@@ -505,7 +505,7 @@ fn render_task_detail(out: &mut String, view: &TaskView) {
             let cost = or_dash(material.line_total_cents(), money);
             let _ = writeln!(
                 out,
-                "- {} × {} {} — {cost}{}",
+                "- {} {} × {} — {cost}{}",
                 trim_float(material.quantity),
                 material.unit,
                 material.name,
@@ -796,6 +796,10 @@ mod tests {
         assert!(markdown.contains("## Shopping list"));
         assert!(markdown.contains("Home Depot"));
         assert!(markdown.contains("**To buy: $118.00**"));
+        assert!(
+            markdown.contains("- 1 each × Panasonic FV-0511VQ1 — $118.00"),
+            "quantity and unit belong together, before the name:\n{markdown}"
+        );
         assert!(markdown.contains("1. *(10m, skill 1)* Kill the breaker."));
         assert!(markdown.contains("⚠ Verify dead"));
     }
