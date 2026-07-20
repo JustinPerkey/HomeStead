@@ -1,0 +1,9 @@
+DROP TABLE attachments;
+DROP TABLE notes;
+DROP TABLE parts;
+DROP TABLE task_tools;
+DROP TABLE recurrences;
+DROP TABLE tasks;
+DROP TABLE projects;
+DROP TABLE consumables;
+DROP TABLE tools;
