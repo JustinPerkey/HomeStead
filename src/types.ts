@@ -64,11 +64,33 @@ export interface Task {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** 1 hand tools .. 5 licensed trade. */
+  skillLevel: Scale | null;
+  /** 1 cosmetic .. 5 prevents damage or failure. */
+  impact: Scale | null;
+  diyMinutes: number | null;
+  diyCostCents: number | null;
+  contractorCostLowCents: number | null;
+  contractorCostHighCents: number | null;
+  permitRequired: boolean;
 }
 
+/** The 1-5 scales used for skill and impact. */
+export type Scale = 1 | 2 | 3 | 4 | 5;
+
 export type NewTask = Partial<
-  Omit<Task, "id" | "status" | "priority" | "position" | "completedAt" | "createdAt" | "updatedAt">
-> & { title: string };
+  Omit<
+    Task,
+    | "id"
+    | "status"
+    | "priority"
+    | "position"
+    | "completedAt"
+    | "createdAt"
+    | "updatedAt"
+    | "permitRequired"
+  >
+> & { title: string; permitRequired?: boolean };
 
 export type TaskPatch = Partial<
   Omit<Task, "id" | "parentTaskId" | "completedAt" | "createdAt" | "updatedAt">
@@ -102,4 +124,138 @@ export interface NewRecurrence {
   intervalCount: number;
   anchorToCompletion?: boolean;
   nextDueOn?: string;
+}
+
+/** A state the house has to be in before any of its tasks can start: ceiling
+ *  open, water main off, ladder on the roof. Tasks join many bundles. */
+export interface AccessBundle {
+  id: number;
+  /** Stable identifier used in artifacts and AI round-trips. */
+  slug: string;
+  name: string;
+  description: string | null;
+  room: string | null;
+  preconditions: string | null;
+  /** Minutes to open and re-close the access, paid once per trip. */
+  setupMinutes: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type NewAccessBundle = Partial<Omit<AccessBundle, "id" | "createdAt" | "updatedAt">> & {
+  name: string;
+};
+
+export type AccessBundlePatch = Partial<
+  Omit<AccessBundle, "id" | "slug" | "createdAt" | "updatedAt">
+>;
+
+/** A bundle with its open tasks ranked, plus what the whole trip costs. */
+export interface BundlePlan {
+  bundle: AccessBundle;
+  tasks: PlannedTask[];
+  totalMinutes: number;
+  totalDiyCents: number;
+  totalContractorCents: number;
+}
+
+export type PlannedTask = Task & {
+  minutes: number | null;
+  diyCents: number;
+  contractorCents: number | null;
+  materialsCents: number;
+  /** Higher is more worth doing: impact weighed against time and cost. */
+  score: number;
+};
+
+/** A planned bill-of-materials line. `parts` is the procurement log; this is
+ *  what the estimates are built from. */
+export interface Material {
+  id: number;
+  taskId: number | null;
+  projectId: number | null;
+  name: string;
+  spec: string | null;
+  quantity: number;
+  unit: string;
+  unitCostCents: number | null;
+  vendor: string | null;
+  sku: string | null;
+  url: string | null;
+  onHand: boolean;
+  notes: string | null;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type NewMaterial = Partial<Omit<Material, "id" | "createdAt" | "updatedAt">> & {
+  name: string;
+};
+
+export type MaterialPatch = Partial<
+  Omit<Material, "id" | "taskId" | "projectId" | "createdAt" | "updatedAt">
+>;
+
+export interface ShoppingLine {
+  name: string;
+  unit: string;
+  quantity: number;
+  unitCostCents: number | null;
+  totalCents: number;
+  vendor: string | null;
+  onHand: boolean;
+  /** Preformatted, so the UI doesn't reimplement currency rules. */
+  total: string;
+}
+
+export interface Step {
+  id: number;
+  taskId: number;
+  position: number;
+  instruction: string;
+  minutes: number | null;
+  skillLevel: Scale | null;
+  /** Safety callout surfaced before the step in exported artifacts. */
+  warning: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type NewStep = Partial<Omit<Step, "id" | "createdAt" | "updatedAt">> & {
+  taskId: number;
+  instruction: string;
+};
+
+export type StepPatch = Partial<Omit<Step, "id" | "taskId" | "createdAt" | "updatedAt">>;
+
+/** What to ask an AI for. The reply format is the same either way. */
+export type PromptGoal = "estimate" | "steps" | "materials" | "bundle" | "brainstorm";
+
+export interface ExportResult {
+  directory: string;
+  masterPath: string;
+  projectPaths: string[];
+}
+
+export interface ImportChange {
+  action: "createTask" | "updateTask" | "createBundle" | "updateBundle";
+  title: string;
+  /** Human-readable summary, e.g. ["time 3h", "2 materials"]. */
+  details: string[];
+}
+
+export interface ImportPreview {
+  changes: ImportChange[];
+  /** Blocks that could not be read, and why. */
+  warnings: string[];
+}
+
+export interface ImportResult {
+  tasksCreated: number;
+  tasksUpdated: number;
+  bundlesCreated: number;
+  materialsWritten: number;
+  stepsWritten: number;
+  warnings: string[];
 }
