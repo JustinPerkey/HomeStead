@@ -66,54 +66,50 @@ export function ShoppingList({
   const covered = lines.filter((line) => line.checked).length;
 
   return (
-    <details className="card" open>
-      <summary className="card__title">
-        {title} — {money(left)} to buy
-        {covered > 0 && (
-          <span className="muted">
-            {" "}
-            · {covered} of {lines.length} covered
-          </span>
-        )}
-      </summary>
+    <section>
+      <div className="section-label section-label--ruled">
+        {title.toUpperCase()}
+        {covered > 0 && ` · ${covered} of ${lines.length} covered`}
+      </div>
 
-      {notice && <p className="muted">{notice}</p>}
+      <div className="section-body">
+        {notice && <p className="muted" style={{ margin: 0, fontSize: 11 }}>{notice}</p>}
 
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Got</th>
-            <th>Material</th>
-            <th>Qty</th>
-            <th>Total</th>
-            <th>Vendor</th>
-          </tr>
-        </thead>
-        <tbody>
+        <div className="buy">
           {lines.map((line) => (
-            <tr key={line.materialIds.join("-")} className={line.checked ? "is-muted" : undefined}>
-              <td>
-                <input
-                  type="checkbox"
-                  checked={line.checked}
-                  aria-label={`Got ${line.name}`}
-                  title={line.owned ? "Already in your tools — untick to buy it again" : undefined}
-                  onChange={(e) => void toggle(line, e.currentTarget.checked)}
-                />
-              </td>
-              <td>
+            <label
+              key={line.materialIds.join("-")}
+              className={line.checked ? "buy__line is-checked" : "buy__line"}
+              title={
+                line.owned && line.checked
+                  ? "Already in your tools — untick to buy it again"
+                  : undefined
+              }
+            >
+              <input
+                type="checkbox"
+                checked={line.checked}
+                aria-label={`Got ${line.name}`}
+                onChange={(e) => void toggle(line, e.currentTarget.checked)}
+              />
+              <span className="buy__name">
                 {line.name}
                 {line.owned && <span className="tag">in tools</span>}
-              </td>
-              <td>
+              </span>
+              <span className="buy__qty">
                 {line.quantity} {line.unit}
-              </td>
-              <td>{line.total}</td>
-              <td>{line.vendor ?? "—"}</td>
-            </tr>
+                {line.vendor ? ` · ${line.vendor}` : ""}
+              </span>
+              <span className="buy__price">{line.total}</span>
+            </label>
           ))}
-        </tbody>
-      </table>
-    </details>
+        </div>
+
+        <div className="buy__total">
+          <span className="muted">Still to buy</span>
+          <strong>{money(left)}</strong>
+        </div>
+      </div>
+    </section>
   );
 }

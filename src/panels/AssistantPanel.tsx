@@ -79,9 +79,18 @@ export function AssistantPanel({ onError }: { onError: ErrorSink }) {
   const active = GOALS.find((entry) => entry.value === goal);
 
   return (
-    <section className="panel">
+    <section className="panel chat">
+      <p className="lede">
+        Describe a project in plain words. The assistant proposes tasks with impact, skill level,
+        time, and a DIY-vs-contractor estimate — you review and add the ones you want.{" "}
+        <strong>Nothing leaves this machine without your say-so:</strong> you copy the prompt out
+        and paste the reply back.
+      </p>
+
       <div className="card">
-        <h3 className="card__title">1 · Build a prompt</h3>
+        <h3 className="card__title">
+          <span className="step-num">1 · </span>Build a prompt
+        </h3>
 
         <div className="chips">
           {GOALS.map((entry) => (
@@ -139,8 +148,10 @@ export function AssistantPanel({ onError }: { onError: ErrorSink }) {
       </div>
 
       <div className="card">
-        <h3 className="card__title">2 · Paste the reply back</h3>
-        <p className="muted">
+        <h3 className="card__title">
+          <span className="step-num">2 · </span>Paste the reply back
+        </h3>
+        <p className="muted" style={{ fontSize: 12 }}>
           Paste the whole reply, prose and all — anything that isn't a HomeStead block is ignored.
         </p>
         <textarea

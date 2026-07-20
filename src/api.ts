@@ -30,6 +30,7 @@ import type {
   TaskPatch,
   Tool,
   ToolPatch,
+  WorkSession,
 } from "./types";
 
 /** Typed wrappers around the Rust commands registered in `src-tauri/src/lib.rs`.
@@ -90,6 +91,18 @@ export const materials = {
   /** Tick a line off: its materials go on-hand and the item joins the tools. */
   check: (materialIds: number[], checked: boolean) =>
     invoke<ShoppingCheckResult>("check_shopping_item", { materialIds, checked }),
+};
+
+/** Work sessions: the job sheet for a hand-picked set of tasks, and the
+ *  task↔tool links the "gather this" half of it is built from. */
+export const session = {
+  /** Nothing is stored — the sheet is assembled on every call. */
+  build: (taskIds: number[]) => invoke<WorkSession>("work_session", { taskIds }),
+  toolsFor: (taskId: number) => invoke<Tool[]>("list_task_tools", { taskId }),
+  linkTool: (taskId: number, toolId: number) =>
+    invoke<void>("link_task_tool", { taskId, toolId }),
+  unlinkTool: (taskId: number, toolId: number) =>
+    invoke<void>("unlink_task_tool", { taskId, toolId }),
 };
 
 export const steps = {

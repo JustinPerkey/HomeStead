@@ -1,6 +1,8 @@
 /** Display helpers. These mirror the Rust formatters in `src-tauri/src/artifact.rs`
  *  so the app and the exported markdown read the same way. */
 
+import type { TaskStatus } from "./types";
+
 const currency = new Intl.NumberFormat(undefined, {
   style: "currency",
   currency: "USD",
@@ -63,4 +65,41 @@ export function inputFromCents(cents: number | null | undefined): string {
 export function numberFromInput(value: string): number | null {
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+/** Impact reads as a ramp rather than a number: 4-5 stand out, 1-2 recede. */
+export function impactClass(impact: number | null | undefined): string {
+  if (impact == null) return "impact--low";
+  return impact >= 4 ? "impact--high" : impact === 3 ? "impact--mid" : "impact--low";
+}
+
+const STATUS_PILLS: Record<TaskStatus, string> = {
+  todo: "pill pill--muted",
+  in_progress: "pill pill--accent",
+  blocked: "pill pill--danger",
+  done: "pill pill--good",
+  skipped: "pill pill--muted",
+};
+
+const STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: "Todo",
+  in_progress: "In progress",
+  blocked: "Blocked",
+  done: "Done",
+  skipped: "Skipped",
+};
+
+export function statusPillClass(status: TaskStatus): string {
+  return STATUS_PILLS[status];
+}
+
+export function statusLabel(status: TaskStatus): string {
+  return STATUS_LABELS[status];
+}
+
+/** The midpoint of a contractor quote, for comparing against a DIY cost. */
+export function contractorMid(low: number | null, high: number | null): number | null {
+  if (low == null && high == null) return null;
+  if (low == null || high == null) return low ?? high;
+  return Math.round((low + high) / 2);
 }

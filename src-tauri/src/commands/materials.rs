@@ -190,6 +190,26 @@ fn owned_names(conn: &mut SqliteConnection) -> Result<HashSet<String>> {
 
 fn shopping_lines(conn: &mut SqliteConnection, scope: &ShoppingScope) -> Result<Vec<ShoppingLine>> {
     let rows = materials_in_scope(conn, scope)?;
+    merge_lines(conn, rows)
+}
+
+/// The merged buy list for an explicit set of tasks. A work session is picked
+/// by hand, so it has no single scope to ask for — but the merge rules, and so
+/// the lines the user sees, have to be the same ones everywhere else uses.
+pub fn lines_for_tasks(conn: &mut SqliteConnection, task_ids: &[i32]) -> Result<Vec<ShoppingLine>> {
+    if task_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let rows = materials::table
+        .filter(materials::task_id.eq_any(task_ids.to_vec()))
+        .order((materials::position.asc(), materials::id.asc()))
+        .select(Material::as_select())
+        .load(conn)?;
+    merge_lines(conn, rows)
+}
+
+fn merge_lines(conn: &mut SqliteConnection, rows: Vec<Material>) -> Result<Vec<ShoppingLine>> {
     let owned = owned_names(conn)?;
 
     let mut lines: Vec<ShoppingLine> = Vec::new();
