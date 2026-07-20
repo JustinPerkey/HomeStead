@@ -197,16 +197,38 @@ export type MaterialPatch = Partial<
   Omit<Material, "id" | "taskId" | "projectId" | "createdAt" | "updatedAt">
 >;
 
+/** What to build a shopping list from. Exactly one field must be set. */
+export interface ShoppingScope {
+  projectId?: number;
+  bundleId?: number;
+  taskId?: number;
+}
+
 export interface ShoppingLine {
   name: string;
   unit: string;
   quantity: number;
   unitCostCents: number | null;
+  /** What's still to spend: a checked line counts as zero. */
   totalCents: number;
   vendor: string | null;
-  onHand: boolean;
+  /** Nothing left to buy: on hand, or already in the tool library. */
+  checked: boolean;
+  /** The tool library already has this by name. */
+  owned: boolean;
+  /** The material rows this line came from — what a check writes back to. */
+  materialIds: number[];
   /** Preformatted, so the UI doesn't reimplement currency rules. */
   total: string;
+}
+
+export interface ShoppingCheckResult {
+  /** Where the item landed in the tool library, when checking put it there. */
+  tool: Tool | null;
+  /** False when a tool of that name already existed and was left alone. */
+  toolCreated: boolean;
+  /** Unchecking pulled the auto-filed tool row back out. */
+  toolRemoved: boolean;
 }
 
 export interface Step {
