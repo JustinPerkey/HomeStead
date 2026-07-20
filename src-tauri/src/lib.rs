@@ -1,7 +1,10 @@
+mod artifact;
 mod commands;
 mod db;
 mod error;
+mod interchange;
 mod models;
+mod prompt;
 mod recurrence;
 mod schema;
 
@@ -40,6 +43,29 @@ pub fn run() {
             commands::tasks::delete_task,
             commands::tasks::set_recurrence,
             commands::tasks::complete_task,
+            commands::bundles::list_bundles,
+            commands::bundles::create_bundle,
+            commands::bundles::update_bundle,
+            commands::bundles::delete_bundle,
+            commands::bundles::assign_task_to_bundle,
+            commands::bundles::unassign_task_from_bundle,
+            commands::bundles::bundle_plan,
+            commands::bundles::unbundled_tasks,
+            commands::materials::list_materials,
+            commands::materials::create_material,
+            commands::materials::update_material,
+            commands::materials::delete_material,
+            commands::materials::shopping_list,
+            commands::steps::list_steps,
+            commands::steps::create_step,
+            commands::steps::update_step,
+            commands::steps::delete_step,
+            commands::steps::reorder_steps,
+            commands::artifacts::export_artifacts,
+            commands::artifacts::render_artifacts,
+            commands::artifacts::build_prompt,
+            commands::artifacts::preview_import,
+            commands::artifacts::apply_import,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

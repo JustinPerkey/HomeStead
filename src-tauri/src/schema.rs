@@ -4,6 +4,20 @@
 // (requires `cargo install diesel_cli --no-default-features --features sqlite-bundled`).
 
 diesel::table! {
+    access_bundles (id) {
+        id -> Integer,
+        slug -> Text,
+        name -> Text,
+        description -> Nullable<Text>,
+        room -> Nullable<Text>,
+        preconditions -> Nullable<Text>,
+        setup_minutes -> Nullable<Integer>,
+        created_at -> Timestamp,
+        updated_at -> Timestamp,
+    }
+}
+
+diesel::table! {
     attachments (id) {
         id -> Integer,
         entity_type -> Text,
@@ -28,6 +42,27 @@ diesel::table! {
         reorder_threshold -> Nullable<Integer>,
         storage_location -> Nullable<Text>,
         notes -> Nullable<Text>,
+        created_at -> Timestamp,
+        updated_at -> Timestamp,
+    }
+}
+
+diesel::table! {
+    materials (id) {
+        id -> Integer,
+        task_id -> Nullable<Integer>,
+        project_id -> Nullable<Integer>,
+        name -> Text,
+        spec -> Nullable<Text>,
+        quantity -> Double,
+        unit -> Text,
+        unit_cost_cents -> Nullable<Integer>,
+        vendor -> Nullable<Text>,
+        sku -> Nullable<Text>,
+        url -> Nullable<Text>,
+        on_hand -> Bool,
+        notes -> Nullable<Text>,
+        position -> Integer,
         created_at -> Timestamp,
         updated_at -> Timestamp,
     }
@@ -96,6 +131,27 @@ diesel::table! {
 }
 
 diesel::table! {
+    steps (id) {
+        id -> Integer,
+        task_id -> Integer,
+        position -> Integer,
+        instruction -> Text,
+        minutes -> Nullable<Integer>,
+        skill_level -> Nullable<Integer>,
+        warning -> Nullable<Text>,
+        created_at -> Timestamp,
+        updated_at -> Timestamp,
+    }
+}
+
+diesel::table! {
+    task_bundles (task_id, bundle_id) {
+        task_id -> Integer,
+        bundle_id -> Integer,
+    }
+}
+
+diesel::table! {
     task_tools (task_id, tool_id) {
         task_id -> Integer,
         tool_id -> Integer,
@@ -120,6 +176,13 @@ diesel::table! {
         completed_at -> Nullable<Timestamp>,
         created_at -> Timestamp,
         updated_at -> Timestamp,
+        skill_level -> Nullable<Integer>,
+        impact -> Nullable<Integer>,
+        diy_minutes -> Nullable<Integer>,
+        diy_cost_cents -> Nullable<Integer>,
+        contractor_cost_low_cents -> Nullable<Integer>,
+        contractor_cost_high_cents -> Nullable<Integer>,
+        permit_required -> Bool,
     }
 }
 
@@ -143,20 +206,29 @@ diesel::table! {
 }
 
 diesel::joinable!(consumables -> tools (tool_id));
+diesel::joinable!(materials -> projects (project_id));
+diesel::joinable!(materials -> tasks (task_id));
 diesel::joinable!(parts -> projects (project_id));
 diesel::joinable!(parts -> tasks (task_id));
 diesel::joinable!(recurrences -> tasks (task_id));
+diesel::joinable!(steps -> tasks (task_id));
+diesel::joinable!(task_bundles -> access_bundles (bundle_id));
+diesel::joinable!(task_bundles -> tasks (task_id));
 diesel::joinable!(task_tools -> tasks (task_id));
 diesel::joinable!(task_tools -> tools (tool_id));
 diesel::joinable!(tasks -> projects (project_id));
 
 diesel::allow_tables_to_appear_in_same_query!(
+    access_bundles,
     attachments,
     consumables,
+    materials,
     notes,
     parts,
     projects,
     recurrences,
+    steps,
+    task_bundles,
     task_tools,
     tasks,
     tools,
