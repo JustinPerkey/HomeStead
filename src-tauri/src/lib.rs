@@ -56,6 +56,7 @@ pub fn run() {
             commands::materials::update_material,
             commands::materials::delete_material,
             commands::materials::shopping_list,
+            commands::materials::check_shopping_item,
             commands::steps::list_steps,
             commands::steps::create_step,
             commands::steps::update_step,

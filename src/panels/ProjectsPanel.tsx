@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { materials as materialApi, projects as projectApi, tasks as taskApi } from "../api";
+import { projects as projectApi, tasks as taskApi } from "../api";
 import { costRange, duration, money } from "../format";
 import { useGuard, type ErrorSink } from "../hooks";
-import type { Project, ShoppingLine, Task } from "../types";
+import type { Project, Task } from "../types";
+import { ShoppingList } from "./ShoppingList";
 import { TaskDetail } from "./TaskDetail";
 
 /** Project list on the left, the selected project's tasks and shopping list on
@@ -99,19 +100,15 @@ function ProjectDetail({
 }) {
   const guard = useGuard(onError);
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [shopping, setShopping] = useState<ShoppingLine[]>([]);
   const [title, setTitle] = useState("");
   const [openTaskId, setOpenTaskId] = useState<number | null>(null);
+  // Bumped on every reload so the shopping lists below pull again when a
+  // material is added or removed inside a task.
+  const [version, setVersion] = useState(0);
 
   const refresh = useCallback(async () => {
-    await guard(async () => {
-      const [rows, list] = await Promise.all([
-        taskApi.list({ projectId: project.id }),
-        materialApi.shoppingList(project.id),
-      ]);
-      setTasks(rows);
-      setShopping(list);
-    });
+    await guard(async () => setTasks(await taskApi.list({ projectId: project.id })));
+    setVersion((n) => n + 1);
   }, [guard, project.id]);
 
   useEffect(() => {
@@ -130,7 +127,6 @@ function ProjectDetail({
   const open = tasks.filter((task) => task.status !== "done" && task.status !== "skipped");
   const minutes = open.reduce((sum, task) => sum + (task.diyMinutes ?? 0), 0);
   const diy = open.reduce((sum, task) => sum + (task.diyCostCents ?? 0), 0);
-  const toBuy = shopping.reduce((sum, line) => sum + line.totalCents, 0);
 
   return (
     <div className="detail">
@@ -167,36 +163,11 @@ function ProjectDetail({
         )}
       </dl>
 
-      {shopping.length > 0 && (
-        <details className="card" open>
-          <summary className="card__title">Shopping list — {money(toBuy)} to buy</summary>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Material</th>
-                <th>Qty</th>
-                <th>Total</th>
-                <th>Vendor</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shopping.map((line, index) => (
-                <tr key={`${line.name}-${index}`} className={line.onHand ? "is-muted" : undefined}>
-                  <td>
-                    {line.name}
-                    {line.onHand && <span className="tag">have</span>}
-                  </td>
-                  <td>
-                    {line.quantity} {line.unit}
-                  </td>
-                  <td>{line.total}</td>
-                  <td>{line.vendor ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
-      )}
+      <ShoppingList
+        scope={{ projectId: project.id }}
+        reloadToken={version}
+        onError={onError}
+      />
 
       <form className="inline-form" onSubmit={addTask}>
         <input

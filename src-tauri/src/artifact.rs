@@ -9,6 +9,7 @@
 //! can be tested without touching the database. Loading lives in
 //! `commands::artifacts`.
 
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use crate::interchange::slugify;
@@ -49,7 +50,15 @@ pub struct Library {
     /// Tasks with no project — one-off maintenance.
     pub loose_tasks: Vec<TaskView>,
     pub bundles: Vec<BundleView>,
+    /// Tool-library names, lowercased. A material that matches one is already
+    /// covered, so it prints as owned instead of as something to buy.
+    pub owned_tools: HashSet<String>,
     pub generated_on: Option<chrono::NaiveDate>,
+}
+
+/// Is this material already in the tool library, by name?
+pub fn is_owned(owned: &HashSet<String>, material: &Material) -> bool {
+    owned.contains(&material.name.trim().to_lowercase())
 }
 
 // --------------------------------------------------------------- scoring
@@ -356,7 +365,7 @@ fn render_loose_tasks(out: &mut String, library: &Library) {
 // ------------------------------------------------------- project artifact
 
 /// One project's own file: what it costs, what to buy, and how to do it.
-pub fn render_project(view: &ProjectView) -> String {
+pub fn render_project(view: &ProjectView, owned: &HashSet<String>) -> String {
     let mut out = String::new();
     let open: Vec<&TaskView> = view.tasks.iter().filter(|t| t.is_open()).collect();
 
@@ -393,11 +402,11 @@ pub fn render_project(view: &ProjectView) -> String {
     }
     out.push('\n');
 
-    render_shopping_list(&mut out, &open);
+    render_shopping_list(&mut out, &open, owned);
 
     out.push_str("## Tasks\n\n");
     for task in &open {
-        render_task_detail(&mut out, task);
+        render_task_detail(&mut out, task, owned);
     }
 
     let done: Vec<&TaskView> = view.tasks.iter().filter(|t| !t.is_open()).collect();
@@ -418,7 +427,9 @@ pub fn render_project(view: &ProjectView) -> String {
 }
 
 /// Materials across the whole project, so you make one trip to the store.
-fn render_shopping_list(out: &mut String, tasks: &[&TaskView]) {
+/// Anything already on hand or already in the tool library still prints — it's
+/// part of the job — but it's marked and costs nothing.
+fn render_shopping_list(out: &mut String, tasks: &[&TaskView], owned: &HashSet<String>) {
     let lines: Vec<(&Material, &str)> = tasks
         .iter()
         .flat_map(|view| {
@@ -441,25 +452,30 @@ fn render_shopping_list(out: &mut String, tasks: &[&TaskView]) {
             Some(spec) => format!("{} ({spec})", material.name),
             None => material.name.clone(),
         };
+        let (mark, cost) = match (is_owned(owned, material), material.on_hand) {
+            (true, _) => ("tools", Some(0)),
+            (false, true) => ("have", Some(0)),
+            (false, false) => (" ", material.line_total_cents()),
+        };
         let _ = writeln!(
             out,
-            "| {} | {name} | {} | {} | {} | {} | {task_title} |",
-            if material.on_hand { "have" } else { " " },
+            "| {mark} | {name} | {} | {} | {} | {} | {task_title} |",
             trim_float(material.quantity),
             material.unit,
-            or_dash(material.line_total_cents(), money),
+            or_dash(cost, money),
             material.vendor.as_deref().unwrap_or("—"),
         );
     }
 
     let total: i32 = lines
         .iter()
+        .filter(|(m, _)| !is_owned(owned, m))
         .filter_map(|(m, _)| m.line_total_cents())
         .sum();
     let _ = writeln!(out, "\n**To buy: {}**\n", money(total));
 }
 
-fn render_task_detail(out: &mut String, view: &TaskView) {
+fn render_task_detail(out: &mut String, view: &TaskView, owned: &HashSet<String>) {
     let _ = writeln!(out, "### {}\n", view.task.title);
 
     let mut facts = vec![
@@ -502,14 +518,18 @@ fn render_task_detail(out: &mut String, view: &TaskView) {
     if !view.materials.is_empty() {
         out.push_str("**Materials**\n\n");
         for material in &view.materials {
-            let cost = or_dash(material.line_total_cents(), money);
+            let (note, cost) = match (is_owned(owned, material), material.on_hand) {
+                (true, _) => (" *(in your tools)*", Some(0)),
+                (false, true) => (" *(on hand)*", Some(0)),
+                (false, false) => ("", material.line_total_cents()),
+            };
             let _ = writeln!(
                 out,
-                "- {} {} × {} — {cost}{}",
+                "- {} {} × {} — {}{note}",
                 trim_float(material.quantity),
                 material.unit,
                 material.name,
-                if material.on_hand { " *(on hand)*" } else { "" }
+                or_dash(cost, money),
             );
         }
         out.push('\n');
@@ -755,6 +775,7 @@ mod tests {
                 },
                 tasks: vec![view("Replace exhaust fan")],
             }],
+            owned_tools: HashSet::new(),
             generated_on: None,
         };
 
@@ -788,10 +809,13 @@ mod tests {
             updated_at: ts(),
         }];
 
-        let markdown = render_project(&ProjectView {
-            project: project("Hall Bath Refresh"),
-            tasks: vec![task_view],
-        });
+        let markdown = render_project(
+            &ProjectView {
+                project: project("Hall Bath Refresh"),
+                tasks: vec![task_view],
+            },
+            &HashSet::new(),
+        );
 
         assert!(markdown.contains("## Shopping list"));
         assert!(markdown.contains("Home Depot"));
@@ -802,5 +826,39 @@ mod tests {
         );
         assert!(markdown.contains("1. *(10m, skill 1)* Kill the breaker."));
         assert!(markdown.contains("⚠ Verify dead"));
+    }
+
+    /// Something in the tool library still belongs on the list — you need it to
+    /// do the job — but it's marked and it isn't money to spend.
+    #[test]
+    fn a_material_you_already_own_is_marked_and_not_counted() {
+        let mut task_view = view("Replace exhaust fan");
+        task_view.materials = vec![
+            material("Panasonic FV-0511VQ1", 1.0, Some(11_800)),
+            material("Drywall saw", 1.0, Some(1_500)),
+        ];
+
+        let owned = HashSet::from(["drywall saw".to_string()]);
+        let markdown = render_project(
+            &ProjectView {
+                project: project("Hall Bath Refresh"),
+                tasks: vec![task_view],
+            },
+            &owned,
+        );
+
+        assert!(markdown.contains("Drywall saw"), "owned items stay listed");
+        assert!(
+            markdown.contains("| tools | Drywall saw |"),
+            "expected the owned mark in:\n{markdown}"
+        );
+        assert!(
+            markdown.contains("**To buy: $118.00**"),
+            "the saw shouldn't be in the total:\n{markdown}"
+        );
+        assert!(
+            markdown.contains("- 1 each × Drywall saw — $0.00 *(in your tools)*"),
+            "the task's own materials should say so too:\n{markdown}"
+        );
     }
 }

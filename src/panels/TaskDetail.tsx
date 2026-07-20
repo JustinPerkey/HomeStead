@@ -11,6 +11,7 @@ import {
 } from "../format";
 import { useGuard, type ErrorSink } from "../hooks";
 import type { Material, Scale, Step, Task } from "../types";
+import { ShoppingList } from "./ShoppingList";
 
 /** Everything that makes up a task's own artifact: the estimate, the bill of
  *  materials, and the walkthrough. */
@@ -23,10 +24,26 @@ export function TaskDetail({
   onError: ErrorSink;
   onChange: () => Promise<void>;
 }) {
+  // The checklist below is built from the same rows the editor writes, so it
+  // has to pull again whenever a material is added or removed.
+  const [version, setVersion] = useState(0);
+
+  async function materialsChanged() {
+    setVersion((n) => n + 1);
+    await onChange();
+  }
+
   return (
     <div className="task-detail">
       <EstimateForm task={task} onError={onError} onChange={onChange} />
-      <MaterialsEditor task={task} onError={onError} onChange={onChange} />
+      <MaterialsEditor task={task} onError={onError} onChange={materialsChanged} />
+      <ShoppingList
+        scope={{ taskId: task.id }}
+        title="Shopping list for this task"
+        reloadToken={version}
+        onError={onError}
+        onChange={onChange}
+      />
       <StepsEditor task={task} onError={onError} />
     </div>
   );

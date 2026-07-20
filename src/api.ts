@@ -20,7 +20,9 @@ import type {
   ProjectStatus,
   PromptGoal,
   Recurrence,
+  ShoppingCheckResult,
   ShoppingLine,
+  ShoppingScope,
   Step,
   StepPatch,
   Task,
@@ -83,8 +85,11 @@ export const materials = {
   create: (material: NewMaterial) => invoke<Material>("create_material", { material }),
   update: (id: number, patch: MaterialPatch) => invoke<Material>("update_material", { id, patch }),
   remove: (id: number) => invoke<void>("delete_material", { id }),
-  /** One merged shopping list for a whole project. */
-  shoppingList: (projectId: number) => invoke<ShoppingLine[]>("shopping_list", { projectId }),
+  /** One merged shopping list for a project, an access bundle, or a task. */
+  shoppingList: (scope: ShoppingScope) => invoke<ShoppingLine[]>("shopping_list", { scope }),
+  /** Tick a line off: its materials go on-hand and the item joins the tools. */
+  check: (materialIds: number[], checked: boolean) =>
+    invoke<ShoppingCheckResult>("check_shopping_item", { materialIds, checked }),
 };
 
 export const steps = {

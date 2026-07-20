@@ -5,7 +5,7 @@
 //! * `preview_import` / `apply_import` read the reply back in — preview first,
 //!   so nothing is written until the user has seen what would change.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use diesel::prelude::*;
@@ -19,10 +19,10 @@ use crate::error::{Error, Result};
 use crate::interchange::{self, ParsedBundle, ParsedTask};
 use crate::models::{
     AccessBundle, Material, NewAccessBundle, NewMaterial, NewProject, NewStep, NewTask, Project,
-    Step, Task, TaskPatch,
+    Step, Task, TaskPatch, Tool,
 };
 use crate::prompt::{self, PromptGoal};
-use crate::schema::{access_bundles, materials, projects, steps, task_bundles, tasks};
+use crate::schema::{access_bundles, materials, projects, steps, task_bundles, tasks, tools};
 
 // --------------------------------------------------------------- loading
 
@@ -138,10 +138,18 @@ pub fn load_library(conn: &mut DbConn, include_done: bool) -> Result<Library> {
     projects.retain(|view| !view.tasks.is_empty() || view.project.status != "done");
     artifact::rank(&mut loose_tasks);
 
+    let owned_tools: HashSet<String> = tools::table
+        .select(tools::name)
+        .load::<String>(conn)?
+        .into_iter()
+        .map(|name| name.trim().to_lowercase())
+        .collect();
+
     Ok(Library {
         projects,
         loose_tasks,
         bundles,
+        owned_tools,
         generated_on: Some(chrono::Utc::now().date_naive()),
     })
 }
@@ -195,7 +203,7 @@ pub fn export_artifacts(
     let mut project_paths = Vec::new();
     for view in &library.projects {
         let path = projects_dir.join(format!("{}.md", artifact::project_slug(&view.project)));
-        write_if_changed(&path, &artifact::render_project(view))?;
+        write_if_changed(&path, &artifact::render_project(view, &library.owned_tools))?;
         project_paths.push(path.to_string_lossy().into_owned());
     }
 
@@ -221,7 +229,7 @@ pub fn render_artifacts(
     for view in &library.projects {
         rendered.insert(
             format!("projects/{}.md", artifact::project_slug(&view.project)),
-            artifact::render_project(view),
+            artifact::render_project(view, &library.owned_tools),
         );
     }
     Ok(rendered)
@@ -266,7 +274,14 @@ pub fn build_prompt(
         .map(|view| view.bundle.clone())
         .collect();
 
-    prompt::build(goal, &selected, &bundles, context.as_deref())
+    // The whole library, not just what the selected tasks reference: the point
+    // is to stop the AI recommending a purchase that's already in the garage.
+    let owned: Vec<Tool> = tools::table
+        .order(tools::name.asc())
+        .select(Tool::as_select())
+        .load(&mut conn)?;
+
+    prompt::build(goal, &selected, &bundles, &owned, context.as_deref())
 }
 
 // --------------------------------------------------------------- import

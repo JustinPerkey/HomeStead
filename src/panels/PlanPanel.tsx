@@ -4,6 +4,7 @@ import { bundles as bundleApi } from "../api";
 import { duration, money, skill } from "../format";
 import { useGuard, type ErrorSink } from "../hooks";
 import type { AccessBundle, BundlePlan, Task } from "../types";
+import { ShoppingList } from "./ShoppingList";
 
 /** The reason the app exists: everything you can knock out in one trip, once
  *  the ceiling is open or the water is off. */
@@ -198,6 +199,13 @@ function BundleCard({
           ))}
         </tbody>
       </table>
+
+      <ShoppingList
+        scope={{ bundleId: bundle.id }}
+        title="Buy before the trip"
+        onError={onError}
+        onChange={onChange}
+      />
     </div>
   );
 }

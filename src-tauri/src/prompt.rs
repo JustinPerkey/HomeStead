@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 
 use crate::artifact::{money, trim_float, TaskView};
 use crate::error::{Error, Result};
-use crate::models::AccessBundle;
+use crate::models::{AccessBundle, Tool};
 
 /// What the user wants the AI to do. Each goal changes the instruction, not
 /// the format — the reply always comes back as HomeStead blocks.
@@ -88,6 +88,7 @@ pub fn build(
     goal: PromptGoal,
     tasks: &[TaskView],
     bundles: &[AccessBundle],
+    tools: &[Tool],
     context: Option<&str>,
 ) -> Result<String> {
     if tasks.is_empty() && goal != PromptGoal::Brainstorm {
@@ -120,6 +121,18 @@ pub fn build(
         out.push('\n');
     }
 
+    if !tools.is_empty() {
+        out.push_str(
+            "## Tools and materials I already own\n\nDon't have me buy these again. If a task \
+             needs something that isn't here, say so in `## Notes` and put it in `## Materials` \
+             with a real price.\n\n",
+        );
+        for tool in tools {
+            out.push_str(&tool_line(tool));
+        }
+        out.push('\n');
+    }
+
     if !tasks.is_empty() {
         out.push_str("## My tasks\n\n");
         for task in tasks {
@@ -131,6 +144,30 @@ pub fn build(
     out.push_str(FORMAT_RULES);
     out.push('\n');
     Ok(out)
+}
+
+/// One owned tool as a bullet: enough to tell a 12V driver from an 18V one,
+/// and to know a consumable is nearly out.
+fn tool_line(tool: &Tool) -> String {
+    let mut out = format!("- {}", tool.name);
+
+    let detail: Vec<&str> = [
+        tool.brand.as_deref(),
+        tool.model_number.as_deref(),
+        tool.platform.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if !detail.is_empty() {
+        let _ = write!(out, " ({})", detail.join(", "));
+    }
+    if tool.quantity > 1 {
+        let _ = write!(out, " ×{}", tool.quantity);
+    }
+
+    out.push('\n');
+    out
 }
 
 /// One task as a fenced interchange block — the same shape the parser reads,
@@ -266,7 +303,7 @@ fn contractor_range(view: &TaskView) -> String {
 mod tests {
     use super::*;
     use crate::interchange::parse_document;
-    use crate::models::{Material, Step, Task};
+    use crate::models::{Material, Step, Task, Tool};
 
     fn ts() -> chrono::NaiveDateTime {
         chrono::NaiveDate::from_ymd_opt(2026, 1, 1)
@@ -399,19 +436,57 @@ mod tests {
         assert!(parsed.tasks[0].bundles.is_empty());
     }
 
+    fn tool(name: &str, brand: Option<&str>, quantity: i32) -> Tool {
+        Tool {
+            id: 1,
+            name: name.into(),
+            brand: brand.map(Into::into),
+            model_number: None,
+            serial_number: None,
+            category: None,
+            platform: Some("Makita 18V LXT".into()),
+            storage_location: None,
+            purchase_date: None,
+            purchase_price_cents: None,
+            quantity,
+            notes: None,
+            created_at: ts(),
+            updated_at: ts(),
+        }
+    }
+
     #[test]
     fn a_prompt_carries_the_goal_the_data_and_the_rules() {
-        let prompt = build(PromptGoal::Estimate, &[view()], &[], None).unwrap();
+        let prompt = build(PromptGoal::Estimate, &[view()], &[], &[], None).unwrap();
 
         assert!(prompt.contains("contractor_cost"), "goal instruction missing");
         assert!(prompt.contains("Replace exhaust fan"), "task data missing");
         assert!(prompt.contains("## How to reply"), "format rules missing");
     }
 
+    /// Without this the AI keeps telling you to buy a drill you already own.
+    #[test]
+    fn a_prompt_lists_what_i_already_own() {
+        let owned = [tool("Oscillating multi-tool", Some("Makita"), 1), tool("Bar clamp", None, 4)];
+        let prompt = build(PromptGoal::Materials, &[view()], &[], &owned, None).unwrap();
+
+        assert!(prompt.contains("## Tools and materials I already own"));
+        assert!(prompt.contains("- Oscillating multi-tool (Makita, Makita 18V LXT)"));
+        assert!(prompt.contains("- Bar clamp (Makita 18V LXT) ×4"), "counts should carry");
+        assert!(prompt.contains("Don't have me buy these again"));
+    }
+
+    /// An empty library shouldn't leave a bare heading the AI has to interpret.
+    #[test]
+    fn an_empty_tool_library_adds_no_section() {
+        let prompt = build(PromptGoal::Materials, &[view()], &[], &[], None).unwrap();
+        assert!(!prompt.contains("## Tools and materials I already own"));
+    }
+
     #[test]
     fn building_a_prompt_with_no_tasks_is_an_error() {
-        assert!(build(PromptGoal::Steps, &[], &[], None).is_err());
+        assert!(build(PromptGoal::Steps, &[], &[], &[], None).is_err());
         // Except when the point is to invent tasks.
-        assert!(build(PromptGoal::Brainstorm, &[], &[], None).is_ok());
+        assert!(build(PromptGoal::Brainstorm, &[], &[], &[], None).is_ok());
     }
 }
