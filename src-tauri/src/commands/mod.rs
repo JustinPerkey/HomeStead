@@ -2,6 +2,7 @@ pub mod artifacts;
 pub mod bundles;
 pub mod materials;
 pub mod projects;
+pub mod session;
 pub mod steps;
 pub mod tasks;
 pub mod tools;

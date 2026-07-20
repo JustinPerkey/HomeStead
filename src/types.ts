@@ -251,6 +251,39 @@ export type NewStep = Partial<Omit<Step, "id" | "createdAt" | "updatedAt">> & {
 
 export type StepPatch = Partial<Omit<Step, "id" | "taskId" | "createdAt" | "updatedAt">>;
 
+/** One sitting's worth of work, assembled from hand-picked tasks. Nothing is
+ *  stored: closing the window loses only the tick marks. */
+export interface WorkSession {
+  tasks: SessionTask[];
+  /** Every linked tool, deduped across the tasks that need it. */
+  tools: SessionTool[];
+  materials: ShoppingLine[];
+  preconditions: Precondition[];
+  /** Titles of tasks that need a permit. */
+  permits: string[];
+  /** Includes each bundle's setup, counted once. */
+  totalMinutes: number;
+  totalSteps: number;
+}
+
+export type SessionTask = Task & {
+  steps: Step[];
+  minutes: number | null;
+  project: string | null;
+  toolIds: number[];
+};
+
+export type SessionTool = Tool & {
+  /** Which of the session's tasks asked for it. */
+  taskIds: number[];
+};
+
+export interface Precondition {
+  bundle: string;
+  text: string | null;
+  setupMinutes: number | null;
+}
+
 /** What to ask an AI for. The reply format is the same either way. */
 export type PromptGoal = "estimate" | "steps" | "materials" | "bundle" | "brainstorm";
 

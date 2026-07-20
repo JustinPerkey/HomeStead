@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { materials as materialApi, steps as stepApi, tasks as taskApi } from "../api";
+import {
+  materials as materialApi,
+  session as sessionApi,
+  steps as stepApi,
+  tasks as taskApi,
+  tools as toolApi,
+} from "../api";
 import {
   centsFromInput,
   IMPACT_LABELS,
@@ -10,7 +16,7 @@ import {
   SKILL_LABELS,
 } from "../format";
 import { useGuard, type ErrorSink } from "../hooks";
-import type { Material, Scale, Step, Task } from "../types";
+import type { Material, Scale, Step, Task, Tool } from "../types";
 import { ShoppingList } from "./ShoppingList";
 
 /** Everything that makes up a task's own artifact: the estimate, the bill of
@@ -44,7 +50,88 @@ export function TaskDetail({
         onError={onError}
         onChange={onChange}
       />
+      <ToolsEditor task={task} onError={onError} />
       <StepsEditor task={task} onError={onError} />
+    </div>
+  );
+}
+
+/** What to carry in for this task, out of the tools you already own. This is
+ *  the only thing that fills a work session's gather list. */
+function ToolsEditor({ task, onError }: { task: Task; onError: ErrorSink }) {
+  const guard = useGuard(onError);
+  const [linked, setLinked] = useState<Tool[]>([]);
+  const [library, setLibrary] = useState<Tool[]>([]);
+
+  const refresh = useCallback(async () => {
+    await guard(async () => {
+      const [mine, all] = await Promise.all([sessionApi.toolsFor(task.id), toolApi.list()]);
+      setLinked(mine);
+      setLibrary(all);
+    });
+  }, [guard, task.id]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const held = new Set(linked.map((tool) => tool.id));
+  const available = library.filter((tool) => !held.has(tool.id));
+
+  return (
+    <div className="card">
+      <h4 className="card__title">Tools</h4>
+      {linked.length === 0 ? (
+        <p className="muted">
+          Nothing listed. Link what this job needs and a work session will tell you to bring it.
+        </p>
+      ) : (
+        <ul className="list">
+          {linked.map((tool) => (
+            <li key={tool.id} className="list__row">
+              <div>
+                <strong>{tool.name}</strong>
+                <span className="muted">
+                  {[tool.brand, tool.platform, tool.storageLocation].filter(Boolean).join(" · ") ||
+                    "no storage location recorded"}
+                </span>
+              </div>
+              <button
+                className="ghost"
+                onClick={async () => {
+                  if (await guard(() => sessionApi.unlinkTool(task.id, tool.id))) await refresh();
+                }}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {available.length === 0 ? (
+        <p className="muted" style={{ fontSize: 12 }}>
+          {library.length === 0
+            ? "Your tool library is empty — add tools on the Tools tab first."
+            : "Everything you own is already on this task."}
+        </p>
+      ) : (
+        <select
+          value=""
+          onChange={async (e) => {
+            const id = Number.parseInt(e.currentTarget.value, 10);
+            if (!Number.isFinite(id)) return;
+            if (await guard(() => sessionApi.linkTool(task.id, id))) await refresh();
+          }}
+        >
+          <option value="">Add a tool…</option>
+          {available.map((tool) => (
+            <option key={tool.id} value={tool.id}>
+              {tool.name}
+            </option>
+          ))}
+        </select>
+      )}
     </div>
   );
 }

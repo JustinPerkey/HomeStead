@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { tools as toolApi } from "../api";
+import { Icon } from "../icons";
 import { useGuard, type ErrorSink } from "../hooks";
 import type { Tool } from "../types";
 
@@ -52,28 +53,41 @@ export function ToolsPanel({ onError }: { onError: ErrorSink }) {
       </div>
 
       {items.length === 0 ? (
-        <p className="empty">No tools yet. Add the first one above.</p>
+        <p className="empty">
+          {query ? "Nothing matches that." : "No tools yet. Add the first one above."}
+        </p>
       ) : (
-        <ul className="list">
+        <div className="tool-grid">
           {items.map((tool) => (
-            <li key={tool.id} className="list__row">
-              <div>
-                <strong>{tool.name}</strong>
-                <span className="muted">
-                  {[tool.brand, tool.modelNumber, tool.storageLocation].filter(Boolean).join(" · ")}
-                </span>
+            <div key={tool.id} className="card">
+              <div className="tool-card__head">
+                <span className="tool-card__name">{tool.name}</span>
+                {tool.quantity > 1 && <span className="pill pill--accent">×{tool.quantity}</span>}
               </div>
-              <button
-                className="ghost"
-                onClick={async () => {
-                  if (await guard(() => toolApi.remove(tool.id))) await refresh(query);
-                }}
-              >
-                Delete
-              </button>
-            </li>
+
+              <div className="muted" style={{ fontSize: 11, marginTop: -6 }}>
+                {[tool.category, tool.brand, tool.modelNumber].filter(Boolean).join(" · ") ||
+                  "uncategorized"}
+              </div>
+
+              <div className="tool-card__where">
+                <Icon name="pin" size={13} />
+                {tool.storageLocation ?? "no home yet"}
+              </div>
+
+              <div className="card__foot">
+                <button
+                  className="ghost"
+                  onClick={async () => {
+                    if (await guard(() => toolApi.remove(tool.id))) await refresh(query);
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
     </section>
   );
