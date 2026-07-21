@@ -18,6 +18,7 @@ import {
 import { useGuard, type ErrorSink } from "../hooks";
 import type { Material, Scale, Step, Task, Tool } from "../types";
 import { ShoppingList } from "./ShoppingList";
+import { StepGuide } from "./StepGuide";
 
 /** Everything that makes up a task's own artifact: the estimate, the bill of
  *  materials, and the walkthrough. */
@@ -390,7 +391,7 @@ function StepsEditor({ task, onError }: { task: Task; onError: ErrorSink }) {
     <div className="card">
       <h4 className="card__title">Steps</h4>
       {rows.length === 0 ? (
-        <p className="muted">No walkthrough yet. Write it here, or ask an AI on the Assistant tab.</p>
+        <p className="muted">No walkthrough yet. Write it here, or ask for one below.</p>
       ) : (
         <ol className="steps">
           {rows.map((row, index) => (
@@ -447,6 +448,14 @@ function StepsEditor({ task, onError }: { task: Task; onError: ErrorSink }) {
         />
         <button type="submit">Add</button>
       </form>
+
+      <StepGuide
+        taskId={task.id}
+        taskTitle={task.title}
+        hasSteps={rows.length > 0}
+        onError={onError}
+        onApplied={refresh}
+      />
     </div>
   );
 }

@@ -109,8 +109,8 @@ export function PlanPanel({
         <div className="card">
           <h3 className="card__title">Not grouped yet</h3>
           <p className="muted" style={{ fontSize: 12 }}>
-            These have nothing to be batched with. Put them in a bundle so they surface next time
-            that part of the house is open.
+            These have nothing to be batched with. Put one in a bundle so it surfaces next time
+            that part of the house is open — or just work it on its own.
           </p>
           <ul className="list">
             {loose.map((task) => (
@@ -121,12 +121,17 @@ export function PlanPanel({
                     {[task.room, task.impact && `impact ${task.impact}`].filter(Boolean).join(" · ")}
                   </span>
                 </div>
-                <AssignPicker
-                  bundles={allBundles}
-                  onPick={async (bundleId) => {
-                    if (await guard(() => bundleApi.assign(task.id, bundleId))) await refresh();
-                  }}
-                />
+                <div className="row" style={{ gap: 8 }}>
+                  <AssignPicker
+                    bundles={allBundles}
+                    onPick={async (bundleId) => {
+                      if (await guard(() => bundleApi.assign(task.id, bundleId))) await refresh();
+                    }}
+                  />
+                  <button className="ghost" onClick={() => onStartSession([task.id])}>
+                    Work this one
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

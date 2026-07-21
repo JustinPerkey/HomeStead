@@ -168,6 +168,14 @@ export function TasksPanel({
                   <td style={{ textAlign: "right" }}>
                     <button
                       className="ghost"
+                      title="Open a session for just this task"
+                      disabled={CLOSED.has(task.status)}
+                      onClick={() => onStartSession([task.id])}
+                    >
+                      Work
+                    </button>
+                    <button
+                      className="ghost"
                       disabled={task.status === "done"}
                       onClick={async () => {
                         if (await guard(() => taskApi.complete(task.id))) await refresh();

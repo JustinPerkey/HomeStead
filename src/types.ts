@@ -285,7 +285,13 @@ export interface Precondition {
 }
 
 /** What to ask an AI for. The reply format is the same either way. */
-export type PromptGoal = "estimate" | "steps" | "materials" | "bundle" | "brainstorm";
+export type PromptGoal =
+  | "estimate"
+  | "steps"
+  | "walkthrough"
+  | "materials"
+  | "bundle"
+  | "brainstorm";
 
 export interface ExportResult {
   directory: string;

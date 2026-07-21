@@ -18,9 +18,12 @@ const CLOSED = new Set(["done", "skipped"]);
 export function DashboardPanel({
   onError,
   onOpenPlan,
+  onStartSession,
 }: {
   onError: ErrorSink;
   onOpenPlan: () => void;
+  /** Straight from the opening screen to the sheet, no detour through Plan. */
+  onStartSession: (taskIds: number[]) => void;
 }) {
   const guard = useGuard(onError);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -68,6 +71,17 @@ export function DashboardPanel({
   const bars = projectBars(projects, open);
   const percentDone = tasks.length === 0 ? 0 : Math.round((done.length / tasks.length) * 100);
   const next = plans[0] ?? null;
+  // Not everything worth doing is worth a trip. The single highest-impact open
+  // task gets its own way in, bundle or no bundle — ties break toward the one
+  // that's over quickest.
+  const nextTask =
+    open
+      .slice()
+      .sort(
+        (a, b) =>
+          (b.impact ?? 0) - (a.impact ?? 0) ||
+          (a.diyMinutes ?? Number.MAX_SAFE_INTEGER) - (b.diyMinutes ?? Number.MAX_SAFE_INTEGER),
+      )[0] ?? null;
 
   if (tasks.length === 0 && projects.length === 0) {
     return (
@@ -190,12 +204,47 @@ export function DashboardPanel({
         </div>
       </div>
 
-      {next && <NextTrip plan={next} onOpenPlan={onOpenPlan} />}
+      {nextTask && (
+        <div className="card row">
+          <div>
+            <div className="section-label">START ONE THING</div>
+            <strong>{nextTask.title}</strong>
+            <span className="muted">
+              {[
+                nextTask.room,
+                nextTask.impact != null && `impact ${nextTask.impact}`,
+                nextTask.diyMinutes != null && duration(nextTask.diyMinutes),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </div>
+          <button className="row__spacer" onClick={() => onStartSession([nextTask.id])}>
+            Work this now
+          </button>
+        </div>
+      )}
+
+      {next && (
+        <NextTrip
+          plan={next}
+          onOpenPlan={onOpenPlan}
+          onStartSession={() => onStartSession(next.tasks.map((task) => task.id))}
+        />
+      )}
     </div>
   );
 }
 
-function NextTrip({ plan, onOpenPlan }: { plan: BundlePlan; onOpenPlan: () => void }) {
+function NextTrip({
+  plan,
+  onOpenPlan,
+  onStartSession,
+}: {
+  plan: BundlePlan;
+  onOpenPlan: () => void;
+  onStartSession: () => void;
+}) {
   const { bundle } = plan;
   const savings = plan.totalContractorCents - plan.totalDiyCents;
 
@@ -239,7 +288,10 @@ function NextTrip({ plan, onOpenPlan }: { plan: BundlePlan; onOpenPlan: () => vo
             </div>
           )}
         </dl>
-        <button className="link row__spacer" onClick={onOpenPlan}>
+        <button className="row__spacer" disabled={plan.tasks.length === 0} onClick={onStartSession}>
+          Work this trip
+        </button>
+        <button className="link" onClick={onOpenPlan}>
           Open in Plan →
         </button>
       </div>
