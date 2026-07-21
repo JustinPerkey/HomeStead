@@ -1396,6 +1396,28 @@ input[type="checkbox"] {
   font-weight: 600;
 }
 
+/* The ask-an-AI-for-more-detail round trip, folded away until it's wanted. */
+.guide {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.guide > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+/* Collapsed, the flex gaps would still space the hidden children out. */
+.guide:not([open]) > *:not(summary) {
+  display: none;
+}
+
 .picker summary {
   cursor: pointer;
   color: var(--muted);

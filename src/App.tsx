@@ -160,9 +160,17 @@ function App() {
         )}
 
         <div className="content" key={version}>
-          {tab === "dashboard" && <DashboardPanel onError={setError} onOpenPlan={goPlan} />}
+          {tab === "dashboard" && (
+            <DashboardPanel
+              onError={setError}
+              onOpenPlan={goPlan}
+              onStartSession={setSessionIds}
+            />
+          )}
           {tab === "plan" && <PlanPanel onError={setError} onStartSession={setSessionIds} />}
-          {tab === "projects" && <ProjectsPanel onError={setError} />}
+          {tab === "projects" && (
+            <ProjectsPanel onError={setError} onStartSession={setSessionIds} />
+          )}
           {tab === "assistant" && <AssistantPanel onError={setError} />}
           {tab === "tasks" && <TasksPanel onError={setError} onStartSession={setSessionIds} />}
           {tab === "tools" && <ToolsPanel onError={setError} />}

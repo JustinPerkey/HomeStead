@@ -4,6 +4,7 @@ import { materials as materialApi, session as sessionApi, tasks as taskApi } fro
 import { duration, money, skill } from "../format";
 import { useGuard, type ErrorSink } from "../hooks";
 import type { SessionTask, WorkSession } from "../types";
+import { StepGuide } from "./StepGuide";
 
 /** The sheet you actually work from: what has to be true before you start,
  *  what to carry in, what to buy, then the instructions in order.
@@ -221,8 +222,7 @@ export function WorkSessionView({
 
                 {task.steps.length === 0 ? (
                   <p className="muted">
-                    No walkthrough for this one. Write the steps on the task, or ask for them on the
-                    Assistant tab.
+                    No walkthrough for this one. Ask for one below, or write the steps on the task.
                   </p>
                 ) : (
                   <ol className="steps steps--run">
@@ -245,6 +245,20 @@ export function WorkSessionView({
                     ))}
                   </ol>
                 )}
+
+                <StepGuide
+                  taskId={task.id}
+                  taskTitle={task.title}
+                  hasSteps={task.steps.length > 0}
+                  onError={onError}
+                  onApplied={async () => {
+                    // Ticks are keyed by step id and the old rows are gone, so
+                    // they'd point at nothing. Clear them with the rewrite.
+                    setDone(new Set());
+                    await refresh();
+                    await onChange();
+                  }}
+                />
               </div>
             </section>
           ))}

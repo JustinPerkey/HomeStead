@@ -20,6 +20,8 @@ pub enum PromptGoal {
     Estimate,
     /// Write the step-by-step walkthrough.
     Steps,
+    /// Rewrite the walkthrough at the depth you need with the tool in hand.
+    Walkthrough,
     /// Work out the bill of materials.
     Materials,
     /// Suggest which tasks share an access and should be done in one trip.
@@ -41,6 +43,17 @@ impl PromptGoal {
                 "Write the `## Steps` walkthrough for each task. Annotate every step with its \
                  own time and skill, and add a `!!` warning to any step where getting it wrong \
                  is dangerous or expensive."
+            }
+            Self::Walkthrough => {
+                "Rewrite `## Steps` as the full shop walkthrough I will follow with the tool in \
+                 my hand. Assume I have never done this job. Give every step its exact \
+                 measurements, fastener and material sizes, tool settings, the order things come \
+                 apart and go back together, how to tell the step went right before I move on, \
+                 and the mistake people usually make there. One action per step — twenty precise \
+                 steps beat five vague ones, so expand anything already listed rather than \
+                 repeating it. Annotate every step with its own time and skill, and put a `!!` \
+                 warning on any step where a mistake is dangerous or expensive. Return the \
+                 `## Materials` list unchanged unless the detail turns up something missing."
             }
             Self::Materials => {
                 "Work out the `## Materials` list for each task: everything I have to buy, with \
@@ -462,6 +475,16 @@ mod tests {
         assert!(prompt.contains("contractor_cost"), "goal instruction missing");
         assert!(prompt.contains("Replace exhaust fan"), "task data missing");
         assert!(prompt.contains("## How to reply"), "format rules missing");
+    }
+
+    /// The point of the goal: the steps already on the task go in, so the reply
+    /// expands them instead of writing a fresh shallow list.
+    #[test]
+    fn a_walkthrough_prompt_carries_the_existing_steps_and_asks_for_depth() {
+        let prompt = build(PromptGoal::Walkthrough, &[view()], &[], &[], None).unwrap();
+
+        assert!(prompt.contains("Kill the breaker."), "existing steps missing");
+        assert!(prompt.contains("One action per step"));
     }
 
     /// Without this the AI keeps telling you to buy a drill you already own.

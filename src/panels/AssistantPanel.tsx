@@ -7,6 +7,11 @@ import type { ImportPreview, ImportResult, PromptGoal, Task } from "../types";
 const GOALS: { value: PromptGoal; label: string; blurb: string }[] = [
   { value: "estimate", label: "Estimate", blurb: "Fill in time, skill, impact, and pricing." },
   { value: "steps", label: "Steps", blurb: "Write the step-by-step walkthrough." },
+  {
+    value: "walkthrough",
+    label: "Detailed guide",
+    blurb: "Expand short steps into the depth you need while doing the work.",
+  },
   { value: "materials", label: "Materials", blurb: "Work out what to buy and what it costs." },
   { value: "bundle", label: "Bundle", blurb: "Group tasks that share an access." },
   { value: "brainstorm", label: "Brainstorm", blurb: "Suggest work that isn't on the list yet." },

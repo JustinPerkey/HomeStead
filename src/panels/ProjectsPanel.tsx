@@ -18,7 +18,14 @@ const CLOSED = new Set(["done", "skipped"]);
 
 /** Project list on the left, the selected project's tasks and shopping list on
  *  the right — the same shape as the exported `projects/<slug>.md`. */
-export function ProjectsPanel({ onError }: { onError: ErrorSink }) {
+export function ProjectsPanel({
+  onError,
+  onStartSession,
+}: {
+  onError: ErrorSink;
+  /** Work one task, or a whole project's worth, without bundling anything. */
+  onStartSession: (taskIds: number[]) => void;
+}) {
   const guard = useGuard(onError);
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -124,6 +131,7 @@ export function ProjectsPanel({ onError }: { onError: ErrorSink }) {
           version={version}
           onError={onError}
           onChange={refresh}
+          onStartSession={onStartSession}
         />
       ) : (
         <p className="empty">Pick a project, or make one.</p>
@@ -138,12 +146,14 @@ function ProjectDetail({
   version,
   onError,
   onChange,
+  onStartSession,
 }: {
   project: Project;
   tasks: Task[];
   version: number;
   onError: ErrorSink;
   onChange: () => Promise<void>;
+  onStartSession: (taskIds: number[]) => void;
 }) {
   const guard = useGuard(onError);
   const [title, setTitle] = useState("");
@@ -203,6 +213,13 @@ function ProjectDetail({
             )}
           </dl>
           <button
+            disabled={open.length === 0}
+            title="A session over every open task in this project"
+            onClick={() => onStartSession(open.map((task) => task.id))}
+          >
+            Work this project
+          </button>
+          <button
             className="ghost"
             onClick={async () => {
               if (await guard(() => projectApi.remove(project.id))) await onChange();
@@ -240,6 +257,7 @@ function ProjectDetail({
                 onToggle={() => setOpenTaskId(openTaskId === task.id ? null : task.id)}
                 onError={onError}
                 onChange={onChange}
+                onStartSession={onStartSession}
               />
             ))}
           </tbody>
@@ -269,12 +287,14 @@ function TaskRows({
   onToggle,
   onError,
   onChange,
+  onStartSession,
 }: {
   task: Task;
   open: boolean;
   onToggle: () => void;
   onError: ErrorSink;
   onChange: () => Promise<void>;
+  onStartSession: (taskIds: number[]) => void;
 }) {
   const guard = useGuard(onError);
 
@@ -295,6 +315,14 @@ function TaskRows({
           <span className={statusPillClass(task.status)}>{statusLabel(task.status)}</span>
         </td>
         <td style={{ textAlign: "right" }}>
+          <button
+            className="ghost"
+            title="Open a session for just this task"
+            disabled={CLOSED.has(task.status)}
+            onClick={() => onStartSession([task.id])}
+          >
+            Work
+          </button>
           <button
             className="ghost"
             disabled={task.status === "done"}
